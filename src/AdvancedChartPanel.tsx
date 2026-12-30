@@ -10,7 +10,7 @@ import type {
   LibrarySymbolInfo,
   ResolutionString,
   SearchSymbolResultItem,
-} from '../../charting_library-master/charting_library/charting_library';
+} from './vendor/charting_library';
 import { post } from './api';
 import type { ChartPayload } from './ChartPanel';
 

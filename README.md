@@ -1,11 +1,14 @@
 # ZenTrade frontend
 
 The web client is a React + TypeScript application built with Vite. It uses
-TradingView Lightweight Charts for candle rendering. The authenticated chart
-and strategy lab call the NestJS market API; the public landing page uses its
-read-only market snapshot endpoint. When live data is unavailable, the chart
-falls back to visibly labelled local demo candles. Watchlists, calendar events,
-notifications, and risk previews remain demo features.
+TradingView Lightweight Charts and Advanced Charts for candle rendering. The
+Advanced Charts runtime assets are bundled in `public/charting_library`, so
+the frontend build does not depend on files outside this repository. The
+authenticated chart and strategy lab call the NestJS market API; the public
+landing page uses its read-only market snapshot endpoint. When live data is
+unavailable, the chart falls back to visibly labelled local demo candles.
+Watchlists, calendar events, notifications, and risk previews remain demo
+features.
 
 ## Run locally
 
