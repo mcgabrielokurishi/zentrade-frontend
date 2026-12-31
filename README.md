@@ -24,8 +24,11 @@ features.
    ```
 
 3. Configure the API gateway's `CORS_ORIGINS` to include the exact local web
-   origin `http://localhost:3001`. Start the NestJS gateway, database, quant,
-   and tutor services using the setup in `../tae/README.md`.
+   origin `http://localhost:3001`. For production, set the frontend host's
+   `VITE_API_BASE_URL` to `https://api-production-e7de7d7a.up.railway.app` and
+   add the exact deployed frontend origin to the API's `CORS_ORIGINS`. Start
+   the NestJS gateway, database, quant, and tutor services using the setup in
+   `../tae/README.md`.
 4. The API's email, WebAuthn, TOTP encryption, and provider credentials must be
    configured independently as described in `../tae/docs/SECURE_AUTHENTICATION.md`
    and `../tae/docs/TRADINGVIEW_AND_AI_CHART.md`.
