@@ -1,4 +1,4 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://api-production-e7de7d7a.up.railway.app').replace(/\/+$/, '');
 
 let accessToken: string | null = null;
 let refreshInFlight: Promise<string> | null = null;
