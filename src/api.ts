@@ -1,8 +1,5 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'https://api-production-e7de7d7a.up.railway.app').replace(/\/+$/, '');
 
-let accessToken: string | null = null;
-let refreshInFlight: Promise<string> | null = null;
-
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -11,10 +8,6 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
-}
-
-export function setAccessToken(token: string | null) {
-  accessToken = token;
 }
 
 function messageFromBody(body: unknown, fallback: string): string {
@@ -37,62 +30,22 @@ async function decode<T>(response: Response): Promise<T> {
   return body as T;
 }
 
-async function rotateAccessToken(): Promise<string> {
-  if (!refreshInFlight) {
-    refreshInFlight = fetch(`${API_BASE}/v1/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: '{}',
-    })
-      .then(decode<{ accessToken: string }>)
-      .then((session) => {
-        accessToken = session.accessToken;
-        return session.accessToken;
-      })
-      .finally(() => {
-        refreshInFlight = null;
-      });
-  }
-  return refreshInFlight;
-}
-
 export async function request<T>(
   path: string,
   init: RequestInit = {},
-  authenticated = true,
+  _accessMode = false,
 ): Promise<T> {
-  const send = () => {
-    const headers = new Headers(init.headers);
-    if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
-    if (authenticated && accessToken) headers.set('authorization', `Bearer ${accessToken}`);
-    return fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers,
-      credentials: 'include',
-    });
-  };
-
-  let response = await send();
-  if (response.status === 401 && authenticated && !path.endsWith('/auth/refresh')) {
-    try {
-      await rotateAccessToken();
-      response = await send();
-      if (response.status === 401) {
-        accessToken = null;
-        window.dispatchEvent(new Event('zentrade:session-expired'));
-      }
-    } catch (error) {
-      accessToken = null;
-      window.dispatchEvent(new Event('zentrade:session-expired'));
-      throw error;
-    }
-  }
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+  });
   return decode<T>(response);
 }
 
-export async function post<T>(path: string, body: unknown, authenticated = true): Promise<T> {
-  return request<T>(path, { method: 'POST', body: JSON.stringify(body) }, authenticated);
+export async function post<T>(path: string, body: unknown, accessMode = false): Promise<T> {
+  return request<T>(path, { method: 'POST', body: JSON.stringify(body) }, accessMode);
 }
 
 export type ApiStreamEvent = { event: string; data: unknown };
@@ -102,32 +55,11 @@ export async function postEventStream(
   body: unknown,
   onEvent: (event: ApiStreamEvent) => void,
 ): Promise<void> {
-  const send = () => {
-    const headers = new Headers({ 'content-type': 'application/json', accept: 'text/event-stream' });
-    if (accessToken) headers.set('authorization', `Bearer ${accessToken}`);
-    return fetch(`${API_BASE}${path}`, {
-      method: 'POST',
-      headers,
-      credentials: 'include',
-      body: JSON.stringify(body),
-    });
-  };
-
-  let response = await send();
-  if (response.status === 401 && !path.endsWith('/auth/refresh')) {
-    try {
-      await rotateAccessToken();
-    } catch (error) {
-      accessToken = null;
-      window.dispatchEvent(new Event('zentrade:session-expired'));
-      throw error;
-    }
-    response = await send();
-    if (response.status === 401) {
-      accessToken = null;
-      window.dispatchEvent(new Event('zentrade:session-expired'));
-    }
-  }
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+    body: JSON.stringify(body),
+  });
   if (!response.ok) {
     const responseBody: unknown = await response.json().catch(() => undefined);
     throw new ApiError(messageFromBody(responseBody, `Request failed (${response.status})`), response.status);
@@ -161,13 +93,4 @@ export async function postEventStream(
   } finally {
     reader.releaseLock();
   }
-}
-
-export async function refreshSession(): Promise<string> {
-  const token = await rotateAccessToken();
-  return token;
-}
-
-export function clearSession() {
-  accessToken = null;
 }

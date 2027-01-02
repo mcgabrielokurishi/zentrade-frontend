@@ -21,7 +21,6 @@ import {
   Filter,
   Gauge,
   House,
-  LogOut,
   MessageCircle,
   Newspaper,
   PieChart,
@@ -37,13 +36,11 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
-import AuthScreen from './AuthScreen';
 import ApiLab from './ApiLab';
 import ChartPanel, { type ChartPayload, type EconomicEvent } from './ChartPanel';
 import AdvancedChartPanel from './AdvancedChartPanel';
-import { ApiError, clearSession, post, postEventStream, refreshSession, request, setAccessToken } from './api';
+import { ApiError, post, postEventStream, request } from './api';
 import { MARKET_METADATA, MARKET_TICKER_SYMBOLS, type MarketMetadata } from './marketMetadata';
-import LandingPage from './LandingPage';
 
 type Tab = 'overview' | 'markets' | 'analysis' | 'strategies' | 'simulator' | 'tutor' | 'watchlist' | 'calendar' | 'notifications' | 'api-lab';
 type AppPage = 'overview' | 'markets' | 'chart' | 'ai-analysis' | 'screener' | 'strategy-lab' | 'portfolio' | 'watchlist' | 'alerts' | 'news' | 'settings' | 'economic-calendar' | 'risk-simulator' | 'ai-tutor' | 'api-lab';
@@ -230,11 +227,8 @@ function tabForPage(page: AppPage): Tab {
 }
 
 export default function App() {
-  const [sessionReady, setSessionReady] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
+  const signedIn = true;
   const [tutorApiStatus, setTutorApiStatus] = useState<TutorApiStatus>('checking');
-  const [authScreen, setAuthScreen] = useState<'login' | 'register' | null>(null);
-  const [startupError, setStartupError] = useState('');
   const [activePage, setActivePage] = useState<AppPage>(() => pageFromPath(window.location.pathname));
   const [activeTab, setActiveTabState] = useState<Tab>(() => tabForPage(pageFromPath(window.location.pathname)));
   const [analysisSection, setAnalysisSection] = useState('AI Analysis');
@@ -293,7 +287,6 @@ export default function App() {
   const [tutorAnswer, setTutorAnswer] = useState('');
   const [simulation, setSimulation] = useState<SimulationResult | null>(null);
   const [simulationStages, setSimulationStages] = useState<SimulationStage[]>([]);
-  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [riskBalance, setRiskBalance] = useState('10000');
   const [riskPercent, setRiskPercent] = useState('1');
   const [winRate, setWinRate] = useState('40');
@@ -341,28 +334,6 @@ export default function App() {
     };
     window.addEventListener('popstate', syncPage);
     return () => window.removeEventListener('popstate', syncPage);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const expireSession = () => {
-      clearSession();
-      setSignedIn(false);
-    };
-    window.addEventListener('zentrade:session-expired', expireSession);
-    refreshSession()
-      .then(() => { if (active) setSignedIn(true); })
-      .catch((cause: unknown) => {
-        if (!active) return;
-        if (!(cause instanceof ApiError && cause.status === 401)) {
-          setStartupError(errorText(cause));
-        }
-      })
-      .finally(() => { if (active) setSessionReady(true); });
-    return () => {
-      active = false;
-      window.removeEventListener('zentrade:session-expired', expireSession);
-    };
   }, []);
 
   useEffect(() => {
@@ -478,14 +449,6 @@ export default function App() {
       });
     return () => { active = false; };
   }, [signedIn]);
-
-  const acceptSession = useCallback((token: string, codes?: string[]) => {
-    setAccessToken(token);
-    setSignedIn(true);
-    setAuthScreen(null);
-    setStartupError('');
-    if (codes?.length) setRecoveryCodes(codes);
-  }, []);
 
   useEffect(() => {
     if (!signedIn) {
@@ -1014,39 +977,6 @@ export default function App() {
     }
   }
 
-  async function signOut() {
-    setActionError('');
-    try {
-      await post('/v1/auth/logout', {});
-      clearSession();
-      setSignedIn(false);
-      setWatchlists([]);
-      setChart(null);
-      setChartSource('unavailable');
-      setChartError('');
-      setQuotes([]);
-      setNotificationItems([]);
-      setUnreadNotifications(0);
-      setRecoveryCodes([]);
-    } catch (cause) {
-      setActionError(`Could not securely revoke this session: ${errorText(cause)}`);
-    }
-  }
-
-  if (!sessionReady) {
-    return <main className="app-loading"><span className="spinner" /> Restoring secure session…</main>;
-  }
-  if (!signedIn) {
-    return (
-      <>
-        {startupError && authScreen && <div className="startup-error" role="alert">API connection: {startupError}</div>}
-        {authScreen
-          ? <AuthScreen initialScreen={authScreen} onAuthenticated={acceptSession} onBackToLanding={() => setAuthScreen(null)} />
-          : <LandingPage onSignIn={setAuthScreen} />}
-      </>
-    );
-  }
-
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -1068,8 +998,7 @@ export default function App() {
         </div>
         <div className="account-row">
           <div className="avatar">Z</div>
-          <div className="account-text"><strong>Secure account</strong><span>Protected session</span></div>
-          <button className="icon-button" type="button" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut size={17} /></button>
+          <div className="account-text"><strong>ZenTrade workspace</strong><span>Open access</span></div>
         </div>
       </aside>
 
@@ -1113,7 +1042,7 @@ export default function App() {
           })}
         </div>
 
-        <div className="demo-data-banner"><span><Activity size={14} /> {chartSource === 'api' ? 'PROVIDER DATA' : 'LIVE DATA UNAVAILABLE'}</span><p>{chartError || quoteError ? `${chartError || quoteError} No synthetic market values are substituted.` : chartSource === 'api' ? 'Charts use provider candles through the authenticated market API. Other pages use their own configured backend endpoints.' : 'Waiting for provider-backed chart data; unavailable values are not synthesized.'}</p></div>
+        <div className="demo-data-banner"><span><Activity size={14} /> {chartSource === 'api' ? 'PROVIDER DATA' : 'LIVE DATA UNAVAILABLE'}</span><p>{chartError || quoteError ? `${chartError || quoteError} No synthetic market values are substituted.` : chartSource === 'api' ? 'Charts use provider candles through the market API. Other pages use their own configured backend endpoints.' : 'Waiting for provider-backed chart data; unavailable values are not synthesized.'}</p></div>
 
         <section className={`page-heading ${activePage === 'ai-analysis' ? 'analysis-heading-hidden' : ''} ${activePage === 'watchlist' ? 'watchlist-heading-hidden' : ''} ${activePage === 'portfolio' ? 'portfolio-heading-hidden' : ''} ${activePage === 'strategy-lab' || activePage === 'alerts' || activePage === 'news' || activePage === 'screener' || activePage === 'chart' ? 'custom-heading-hidden' : ''}`}>
           <div>
@@ -1751,13 +1680,12 @@ export default function App() {
 
         {activePage === 'settings' && (
           <section className="page-demo-section">
-            <div className="demo-page-intro"><div><span className="demo-kicker">PREFERENCES</span><h2>Settings</h2><p>Visual preference controls are a preview; account security remains available through your secure session.</p></div><span className="demo-pill">Preview</span></div>
+            <div className="demo-page-intro"><div><span className="demo-kicker">PREFERENCES</span><h2>Settings</h2><p>Visual preference controls are a preview for this open workspace.</p></div><span className="demo-pill">Preview</span></div>
             <div className="settings-layout">
-              <nav className="settings-nav panel"><button className="selected" type="button"><Settings size={15} /> Preferences</button><button type="button"><Bell size={15} /> Notifications</button><button type="button"><ShieldCheck size={15} /> Security</button></nav>
+              <nav className="settings-nav panel"><button className="selected" type="button"><Settings size={15} /> Preferences</button><button type="button"><Bell size={15} /> Notifications</button></nav>
               <div className="settings-content panel"><div className="analysis-card-heading"><h2>Workspace preferences</h2><span className="demo-pill">Demo controls</span></div>
                 <label className="settings-option"><span><strong>Appearance</strong><small>Choose the preferred dashboard appearance.</small></span><select defaultValue="System"><option>System</option><option>Light</option><option>Dark</option></select></label>
                 <label className="settings-option"><span><strong>Display currency</strong><small>Used for market value formatting.</small></span><select defaultValue="USD"><option>USD</option><option>EUR</option><option>GBP</option></select></label>
-                <div className="settings-option"><span><strong>Account session</strong><small>Sign out from this device securely.</small></span><button className="secondary-button compact" type="button" onClick={() => void signOut()}><LogOut size={14} /> Sign out</button></div>
               </div>
             </div>
           </section>
@@ -1782,7 +1710,6 @@ export default function App() {
         </footer>
       </main>
 
-      {recoveryCodes.length > 0 && <RecoveryCodesDialog codes={recoveryCodes} onClose={() => setRecoveryCodes([])} />}
     </div>
   );
 }
@@ -2072,18 +1999,6 @@ function buildChartFacts(chart: ChartPayload, market: Market, timeframe: string,
 
 function formatStrategyPrice(value?: number | null): string {
   return typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 6 }) : '—';
-}
-
-function RecoveryCodesDialog({ codes, onClose }: { codes: string[]; onClose: () => void }) {
-  return <div className="modal-backdrop" role="presentation">
-    <section className="recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
-      <span className="feature-icon"><ShieldCheck size={21} /></span>
-      <h2 id="recovery-title">Save your recovery codes</h2>
-      <p>Each code works once if you lose access to your authenticator. Save them now; they will not be shown again.</p>
-      <div className="recovery-codes">{codes.map((code) => <code key={code}>{code}</code>)}</div>
-      <button className="primary-button compact full-width" type="button" onClick={onClose}>I’ve saved these codes <Check size={16} /></button>
-    </section>
-  </div>;
 }
 
 function marketFor(symbol: string): Market {
@@ -2447,7 +2362,7 @@ function pageSubtitle(tab: Tab, page: AppPage): string {
     'economic-calendar': 'Browse backend economic events and filter by currency or impact.',
     'risk-simulator': 'Test a hypothetical setup with explicit risk assumptions.',
     'ai-tutor': 'Ask about markets and trading concepts in plain language.',
-    'api-lab': 'Run safe checks against the authenticated tutor API and inspect each response.',
+    'api-lab': 'Run safe checks against the tutor API and inspect each response.',
   };
   if (page !== 'ai-analysis') return routeSubtitles[page] ?? '';
   return ({
@@ -2460,7 +2375,7 @@ function pageSubtitle(tab: Tab, page: AppPage): string {
     watchlist: 'Keep your selected markets organized in one place.',
     calendar: 'Browse backend economic releases and filter by currency or impact.',
     notifications: 'Review notifications returned by the connected backend.',
-    'api-lab': 'Run safe checks against the authenticated tutor API and inspect each response.',
+    'api-lab': 'Run safe checks against the tutor API and inspect each response.',
   })[tab];
 }
 

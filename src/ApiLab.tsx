@@ -68,7 +68,7 @@ export default function ApiLab() {
       <div>
         <p className="panel-kicker">SAFE API DIAGNOSTICS</p>
         <h2>AI API Lab</h2>
-        <p>Run a small, sequential check of the authenticated tutor health, greeting, and chart-context endpoints.</p>
+        <p>Run a small, sequential check of the tutor health, greeting, and chart-context endpoints.</p>
       </div>
       <button className="primary-button compact" type="button" disabled={running} onClick={() => void runChecks()}>
         {running ? <span className="spinner" /> : results.length ? <RotateCw size={15} /> : <Play size={15} />}
